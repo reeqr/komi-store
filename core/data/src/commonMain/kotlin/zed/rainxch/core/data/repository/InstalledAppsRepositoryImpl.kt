@@ -25,7 +25,6 @@ import zed.rainxch.core.data.update.UpdateStore
 import zed.rainxch.core.data.update.storedResult
 import zed.rainxch.core.domain.diagnostics.DbWriteOutcome
 import zed.rainxch.core.domain.diagnostics.DiagnosticReporter
-import zed.rainxch.core.domain.diagnostics.DiagnosticSeverity
 import zed.rainxch.core.domain.diagnostics.NoOpDiagnosticReporter
 import zed.rainxch.core.domain.logging.KomiStoreLogger
 import zed.rainxch.core.domain.model.account.github.GithubAsset
@@ -49,7 +48,6 @@ import zed.rainxch.core.domain.system.PackageMonitor
 import zed.rainxch.core.domain.utils.AssetFilter
 import zed.rainxch.core.domain.utils.ResolvedRelease
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.random.Random
 
 @Suppress("LongParameterList", "LargeClass")
 class InstalledAppsRepositoryImpl(
@@ -93,7 +91,6 @@ class InstalledAppsRepositoryImpl(
 
     private companion object {
         const val RELEASE_WINDOW = 50
-        const val HEX_RADIX = 16
     }
 
     override suspend fun <R> executeInTransaction(block: suspend () -> R): R =
@@ -492,6 +489,7 @@ class InstalledAppsRepositoryImpl(
         val operationId = newDiagnosticOperationId()
         val updated = installedAppsDao.updateUpdateCheckEnabled(packageName, enabled)
         reportDbWrite(
+            reporter = diagnosticReporter,
             operationId = operationId,
             stage = "setUpdateCheckEnabled",
             writeKind = "updateCheckEnabled",
@@ -508,27 +506,6 @@ class InstalledAppsRepositoryImpl(
         } else {
             updateStore.clearStoredUpdateState(packageName)
         }
-    }
-
-    private fun newDiagnosticOperationId(): String = Random.nextLong().toULong().toString(HEX_RADIX)
-
-    private fun reportDbWrite(
-        operationId: String,
-        stage: String,
-        writeKind: String,
-        affectedRows: Int,
-    ) {
-        diagnosticReporter.report(
-            DbWriteOutcome(
-                outcome = if (affectedRows > 0) "committed" else "noWrite",
-                severity = DiagnosticSeverity.INFO,
-                writeKind = writeKind,
-                commitStatus = if (affectedRows > 0) "committed" else "noWrite",
-                operationId = operationId,
-                affectedRows = affectedRows.toLong(),
-                stage = stage,
-            ),
-        )
     }
 
     override suspend fun setAssetFilter(
